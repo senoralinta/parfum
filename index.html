@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parfüm Kataloğu</title>
+    <style>
+        /* İSTEDİĞİN RENKLİ GEÇİŞLİ ARKA PLAN */
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+            min-height: 100vh;
+            color: #333;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        header {
+            text-align: center;
+            padding: 30px 20px;
+            color: white;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .search-container {
+            width: 90%;
+            max-width: 600px;
+            margin: 0 auto 30px;
+            position: sticky;
+            top: 20px;
+            z-index: 100;
+        }
+
+        #searchInput {
+            width: 100%;
+            padding: 15px 25px;
+            border-radius: 50px;
+            border: none;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            font-size: 16px;
+            outline: none;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            width: 95%;
+            max-width: 1300px;
+            margin: 0 auto;
+            padding-bottom: 150px; /* Sepet için boşluk */
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+            backdrop-filter: blur(5px);
+            transition: 0.3s;
+        }
+
+        .card:hover { transform: translateY(-5px); background: #fff; }
+
+        .card img {
+            width: 100%;
+            height: 150px;
+            object-fit: contain;
+            background: #fdfdfd;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        .card .kod { font-weight: bold; color: #e73c7e; font-size: 1.1rem; }
+        .card .isim { font-size: 0.8rem; color: #555; margin: 10px 0; min-height: 35px; }
+
+        .controls { display: flex; gap: 5px; align-items: center; }
+        .qty-input { width: 45px; padding: 8px; border-radius: 5px; border: 1px solid #ddd; text-align: center; }
+        .add-btn { background: #23a6d5; color: white; border: none; padding: 8px; border-radius: 5px; cursor: pointer; flex-grow: 1; font-weight: bold; }
+
+        /* ALT SEPET PANELI */
+        #cart-bar {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 15px 25px;
+            border-radius: 50px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            display: none;
+            z-index: 1000;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .copy-btn { background: #27ae60; color: white; border: none; padding: 10px 20px; border-radius: 25px; cursor: pointer; font-weight: bold; width: 100%; }
+
+        @media (max-width: 480px) {
+            .container { grid-template-columns: 1fr 1fr; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🌸 Parfüm Kataloğu</h1>
+    <p>Ürünleri seçin ve listeyi kopyalayın</p>
+</header>
+
+<div class="search-container">
+    <input type="text" id="searchInput" placeholder="Kod veya isim yazın..." onkeyup="aramaYap()">
+</div>
+
+<div class="container" id="productGrid"></div>
+
+<div id="cart-bar">
+    <div id="cart-summary" style="margin-bottom: 10px; font-weight: bold;"></div>
+    <button class="copy-btn" onclick="kopyala()">Siparişi Kopyala (Barkod-Adet)</button>
+</div>
+
+<script>
+    // TÜM VERİLERİ BURAYA YERLEŞTİRDİM
+    const parfumler = [
+        {"kod": "W563", "isim": "AMOUAGE GUIDANCE EDP 100 ML"},
+        {"kod": "M327", "isim": "ARMAF CLUB DE NUIT INTENSE MAN EDP 100 ML"},
+        {"kod": "W123", "isim": "ARMAF CLUP DE NUIT MILESTENO EDP 100 ML"},
+        {"kod": "W206", "isim": "ARMAF CLUB DE NUIT IMPERIALE EDP 105 ML"},
+        {"kod": "M580", "isim": "AZZARO WANTED FOREVER ELIXIR EDP 100 ML"},
+        {"kod": "M228", "isim": "AZZARO WANTED BY NIGHT EDP 100 ML"},
+        {"kod": "M70", "isim": "AZZARO WANTED EDT 100 ML"},
+        {"kod": "M547", "isim": "AZZARO THE MOST WANTED INTENSE EDP 100 ML"},
+        {"kod": "M551", "isim": "AZZARO THE MOST WANTED PARFUM EDP 100 ML"},
+        {"kod": "M446", "isim": "AZZARO WANTED EDP 100 ML"},
+        {"kod": "W143", "isim": "BOTTEGA VENETA L'ABSOLU EDP 75 ML"},
+        {"kod": "M170", "isim": "BOTTEGA VENETA POUR HOMME PARFUM EDP 75 ML"},
+        {"kod": "W389", "isim": "BOTTEGA VENETA EDP 75 ML"},
+        {"kod": "W142", "isim": "BOTTEGA VENETA EAU SENSUELLE EDP 75 ML"},
+        {"kod": "W460", "isim": "BOTTEGA VENETA ILLUSIONE EDP 75 ML"},
+        {"kod": "M233", "isim": "BURBERRY HERO EDT 100 ML"},
+        {"kod": "W424", "isim": "BURBERRY SNOW BLOSSOM EDP 100 ML"},
+        {"kod": "W136", "isim": "BURBERRY GODDESS EDP INTENSE 100 ML"},
+        {"kod": "W414", "isim": "BURBERRY GODDESS FOR WOMEN EDP 100 ML"},
+        {"kod": "W574", "isim": "BURBERRY GODDESS PARFUM 100 ML"},
+        {"kod": "W335", "isim": "BURBERRY HER ELIXIR EDP 100 ML"},
+        {"kod": "W52", "isim": "BURBERRY HER EDP 100 ML"},
+        {"kod": "W157", "isim": "BURBERRY MY BURBERRY BLACK PARFUM 90 ML"},
+        {"kod": "W133", "isim": "BURBERRY MY BURBERRY BLUSH EDP 90 ML"},
+        {"kod": "W92", "isim": "BURBERRY MY BURBERRY EDP 90 ML"},
+        {"kod": "M392", "isim": "BVLGARI LE GEMME TYGAR EDP 100 ML"},
+        {"kod": "W106", "isim": "BVLGARI SPLENDIA JASMINE NOIR EDP 100 ML"},
+        {"kod": "W77", "isim": "BVLGARI OMNIA CORAL EDT 100 ML"},
+        {"kod": "W239", "isim": "BVLGARI OMNIA CRYSTALLINE EDT 100 ML"},
+        {"kod": "W64", "isim": "BVLGARI OMNIA AMETHYSTE EDT 100 ML"},
+        {"kod": "M39", "isim": "BVLGARI MAN IN BLACK EDP 100 ML"},
+        {"kod": "M40", "isim": "BVLGARI MAN WOOD ESSENCE EDP 100 ML"},
+        {"kod": "M549", "isim": "BVLGARI MAN RAIN ESSENCE EDP 100 ML"},
+        {"kod": "M340", "isim": "BVLGARI MAN GLACIAL ESSENCE EDP 100 ML"},
+        {"kod": "P519", "isim": "BY KILLIAN CAN'T LOVING YOU EDP 50 ML"},
+        {"kod": "P520", "isim": "BY KILLIAN BACK TO BLACK EDP 50 ML"},
+        {"kod": "P481", "isim": "BY KILIAN BLACK PHONTOM EDP 50 ML"},
+        {"kod": "P480", "isim": "BY KILIAN GOOD GIRL GONE BAD EDP 50 ML"},
+        {"kod": "P483", "isim": "BY KILIAN GOOD GIRL GONE BAD EXTREM EDP 50 ML"},
+        {"kod": "P477", "isim": "BY KILIAN IN GOLD WOMEN EDP 50 ML"},
+        {"kod": "P482", "isim": "BY KILIAN INTOXICATED EDP 50 ML"},
+        {"kod": "P476", "isim": "BY KILIAN LOVE DON'T BY SHY EDP 50 ML"},
+        {"kod": "P478", "isim": "BY KILIAN SACRED WOOD EDP 50 ML"},
+        {"kod": "P479", "isim": "BY KILIAN STRAIGHT TO HAEVEN EDP 50 ML"},
+        {"kod": "P229", "isim": "BY KILLIAN ROLLING IN LOVE EDP 50 ML"},
+        {"kod": "P538", "isim": "BY KILLIAN OLD FASHIONED EDP 50 ML"},
+        {"kod": "P539", "isim": "BY KILLIAN PLE BRANDY ON THE ROCKS 50 ML"},
+        {"kod": "W445", "isim": "BY KILLIAN ANGEL SHARE EDP 50 ML"},
+        {"kod": "P537", "isim": "BY KILLIAN ROSES ON ICE EDP 50 ML"},
+        {"kod": "M483", "isim": "BYREDO CASABLANCA LILY EDP 100 ML (LUX)"},
+        {"kod": "M352", "isim": "BYREDO BAL D'AFRIQUE EDP 100 ML PARFUM"},
+        {"kod": "M463", "isim": "BYREDO SUPER CEDAR EDP 100 ML"},
+        {"kod": "M482", "isim": "BYREDO TABACCO MANDARIN EDP 100 ML (LUX)"},
+        {"kod": "M453", "isim": "BYREDO VANILLE ANTIQUE EDP 100 ML (LUX)"},
+        {"kod": "M480", "isim": "BYREDO REINE DE NUIT EDP 100 ML (LUX)"},
+        {"kod": "M485", "isim": "BYREDO ROUGE CHAOTIQUE EDP 100 ML (LUX)"},
+        {"kod": "M481", "isim": "BYREDO SELLIER EDP 100 ML (LUX)"},
+        {"kod": "W555", "isim": "THE SPIRIT OF DUBAI TURATH EDP 50 ML TESTER UNISEX (LUX)"},
+        {"kod": "W347", "isim": "CARTIER LA PANTHERE EDT 75 ML"},
+        {"kod": "W229", "isim": "CARTIER LA PANTHERE PARFUM 75 ML"},
+        {"kod": "M282", "isim": "CD DIOR FAHRENHEIT EDP 75 ML HOMME"},
+        {"kod": "M42", "isim": "CD FAHRENAHIT HOME EDT 100 ML"},
+        {"kod": "M13", "isim": "CD DIOR SAUVAGE EDP 100 ML"},
+        {"kod": "M232", "isim": "CD DIOR SAUVAGE ELIXIR EDP 60 ML"},
+        {"kod": "M173", "isim": "CD DIOR SAUVAGE EAU FORTE ALCOHOL FREE PARFUM 100 ML"},
+        {"kod": "M90", "isim": "CD DIOR SAUVAGE PARFUM PARFUM 100 ML"},
+        {"kod": "M154", "isim": "CD DIOR HOMME NEW EDT 100 ML"},
+        {"kod": "M62", "isim": "CD DIOR HOMME INTENSE EDP 100 ML"},
+        {"kod": "W88", "isim": "CD DIOR ADICT EDP 100 ML FEM"},
+        {"kod": "W60", "isim": "CD HYPNOTIC POISON EDP 100 ML"},
+        {"kod": "W540", "isim": "CD DUNE FEM EDT 100 ML"},
+        {"kod": "W539", "isim": "CD DIOR JOY EDP 90 ML"},
+        {"kod": "W99", "isim": "CD DIOR JOY INTENSE EDP 90 ML"},
+        {"kod": "W210", "isim": "CD DIOR JADORE INFINISSIME EDP 100 ML"},
+        {"kod": "W356", "isim": "CD JADORE DEAU ALCOHOL FREE EDP 100 ML"},
+        {"kod": "W204", "isim": "CD J'ADORE L'OR ESSENCE DE PARFUM 100 ML"},
+        {"kod": "W25", "isim": "CD DIOR JADORE FEM EDP 100 ML"},
+        {"kod": "W219", "isim": "CD MISS DIOR CHERRY EDP 100 ML"},
+        {"kod": "W465", "isim": "CD MISS DIOR PARFUM 100 ML"},
+        {"kod": "W294", "isim": "CD MISS DIOR EDP 100 ML"},
+        {"kod": "W451", "isim": "CD MISS DIOR ABSOLUTELY EDP 100 ML"},
+        {"kod": "W295", "isim": "CD MISS DIOR BLOOMING BOUQUET EDP 100 ML"},
+        {"kod": "P505", "isim": "CD VANILLA DIORAMA 125 ML"},
+        {"kod": "P568", "isim": "CD OUD ISPAHAN 125 ML"},
+        {"kod": "P221", "isim": "CD BOIS D'ARGENT EDP 125 ML"},
+        {"kod": "P504", "isim": "CD GRIS DIOR EDP 125 ML"},
+        {"kod": "P329", "isim": "CD AMBRE NUIT 125 ML"},
+        {"kod": "M561", "isim": "CH IRIS EMPIRE EDP 100 ML UNISEX"},
+        {"kod": "M554", "isim": "CH BAD BOY IT'S SO GOOD TO BE BAD EDT 100 ML"},
+        {"kod": "M579", "isim": "CH BAD BOY ELIXIR EDP 100 ML"},
+        {"kod": "M552", "isim": "CH BAD BOY LE PARFUM EDP 100 ML"},
+        {"kod": "M47", "isim": "CH 212 VIP MEN EDT 100 ML"},
+        {"kod": "M218", "isim": "CH 212 VIP BLACK EDP 100 ML"},
+        {"kod": "M20", "isim": "CH 212 MEN NYC EDT 100 ML"},
+        {"kod": "M45", "isim": "CH 212 SEXY FOR MEN EDT 100 ML"},
+        {"kod": "W112", "isim": "CH 212 VIP WOMEN EDP 100 ML"},
+        {"kod": "W427", "isim": "CH 212 VIP ROSE EDP 80ML"},
+        {"kod": "W46", "isim": "CH 212 SEXY FOR WOMEN EDP 100 ML"},
+        {"kod": "W29", "isim": "CH GOOD GIRL DOT DRAMA EDP 80 ML"},
+        {"kod": "W72", "isim": "CH GOOD GIRL LEGERE EDP 80 ML"},
+        {"kod": "W260", "isim": "CH GOOD GIRL VERY GLAM EDP 80 ML"},
+        {"kod": "W303", "isim": "CH GOOD GIRL SPARKLING ICE EDP 80 ML"},
+        {"kod": "W436", "isim": "CH GOOD GIRL DAZZLING GARDEN EDP 80 ML"},
+        {"kod": "W313", "isim": "CH GOOD GIRL BLUSH EDP 80 ML"},
+        {"kod": "W302", "isim": "CH GOOD GIRL FANTASTIC PINK EDP 80 ML"},
+        {"kod": "W03", "isim": "CH GOOD GIRL POUR EDP 80 ML"},
+        {"kod": "W135", "isim": "CH GOOD GIRL SUPREME EDP 80 ML"},
+        {"kod": "W160", "isim": "CH GOOD GIRL VELVET FATALE EDP 80 ML"},
+        {"kod": "W179", "isim": "CH GOOD GIRL VERY EDP 80 ML"},
+        {"kod": "W139", "isim": "CH GOOD GIRL COLLECTOR EDITION EDP 80 ML"},
+        {"kod": "W205", "isim": "CHANEL ALLURE FEMME EDP 100 ML"},
+        {"kod": "W402", "isim": "CHANEL COCO NOIR EDP 100 ML"},
+        {"kod": "W277", "isim": "CHANEL NO:1 L'EAU ROUGE EDP 100 ML FEM"},
+        {"kod": "W67", "isim": "CHANEL NO:5 EDP100 ML FEMME"},
+        {"kod": "W263", "isim": "CHANEL CRISTALLE EDP 100 ML"},
+        {"kod": "W12", "isim": "CHANEL COCO MODEMOISELLE EDP 100 ML FEMME"},
+        {"kod": "W410", "isim": "CHANEL COCO MADEMOISELLE L'EAU PRIVE EDP 100 ML"},
+        {"kod": "W07", "isim": "CHANEL CHANCE TENDRE FEM EDP 100 ML"},
+        {"kod": "W06", "isim": "CHANEL CHANCE FEM EDP 100 ML"},
+        {"kod": "W473", "isim": "CHANEL CHANCE EAU SPLENDIDE 100 ML"},
+        {"kod": "W257", "isim": "CHANEL CHANCE FRAICHE EDP 100 ML"},
+        {"kod": "M297", "isim": "CHANEL EGOISTE PLATINIUM POUR HOME EDT 100 ML"},
+        {"kod": "M43", "isim": "CHANEL ALLURE SPORT EDT 100 ML HOMME"},
+        {"kod": "M08", "isim": "CHANEL BLUE DE EAU DE PARFUM 100 ML"},
+        {"kod": "M344", "isim": "CHANEL BLUE DE PARFUM POUR HOMME 100 ML"},
+        {"kod": "W346", "isim": "CHLOE EGYTE NOMADE EDP 75 ML"},
+        {"kod": "W101", "isim": "CHLOE EAU DE PARFUM 75 ML FEM"},
+        {"kod": "W317", "isim": "CHLOE EDP NATURELLE EDP 100 ML"},
+        {"kod": "W58", "isim": "CHLOE NOMADE EDP 75 ML"},
+        {"kod": "M441", "isim": "CLIVE CHRISTIAN NO1 MASCULINE PARFUM 100 ML"},
+        {"kod": "W175", "isim": "CK EUPHORIA EDP 100 ML FEM"},
+        {"kod": "M04", "isim": "CREED AVENTUS EDP 100 ML"},
+        {"kod": "W354", "isim": "CREED SPRING FLOWER EDP 75 ML"},
+        {"kod": "W108", "isim": "CREED AVENTUS FOR HER EDP 75 ML"},
+        {"kod": "M128", "isim": "CREED SILVER MOUNTAIN WATER 100 ML HOMME"},
+        {"kod": "W289", "isim": "CREED WIND FLOWERS EDP 75 ML FEM"},
+        {"kod": "W314", "isim": "DKNY BE DELICIOUS EDP 100 ML WOMEN"},
+        {"kod": "W138", "isim": "D&G NO3 L'IMPERATRICE FEM 100 ML"},
+        {"kod": "M242", "isim": "D&G THE ONE GOLD INTENSE HOMME EDP 100 ML"},
+        {"kod": "M296", "isim": "D&G KING EDP 100 ML"},
+        {"kod": "W526", "isim": "D&G QUEEN BY GABBANA PARFUM 100 ML"},
+        {"kod": "M79", "isim": "D&G KING EDT 100 ML"},
+        {"kod": "W420", "isim": "D&G DEVOTION EDP 100 ML"},
+        {"kod": "W543", "isim": "D&G DEVOTION INTENSE EDP 100 ML"},
+        {"kod": "M262", "isim": "D&G LIGHT BLUE INTENSE EDP 100 ML"},
+        {"kod": "M417", "isim": "D&G LIGHT BLUE FOREVER HOMME EDP 100 ML"},
+        {"kod": "M231", "isim": "D&G LIGHT BLUE POUR HOMME EDT 125 ML"},
+        {"kod": "W225", "isim": "D&G LIGHT BLUE WOMEN EDT 100 ML"},
+        {"kod": "W246", "isim": "D&G LIGHT BLUE EAU INTENSE 100 ML"},
+        {"kod": "W418", "isim": "D&G LIGHT BLUE FOREVER WOMEN 100 ML"},
+        {"kod": "W270", "isim": "D&G THE ONE FEM EDP 75 ML"},
+        {"kod": "M250", "isim": "D&G THE ONE HOMME EDT 100 ML"},
+        {"kod": "M421", "isim": "DSQUARED2 WOOD EDT 100 ML"},
+        {"kod": "M66", "isim": "EA ARMANI YOU PARFUM 100 ML"},
+        {"kod": "M430", "isim": "EA ARMANI STRONGER WITH YOU OUD EDP 100 ML"},
+        {"kod": "M184", "isim": "EA ARMANI STRONGER WITH YOU LEATHER EDP 100 ML"},
+        {"kod": "M97", "isim": "EA ARMANI YOU INTENSELY HOMME EDP 100 ML"},
+        {"kod": "M161", "isim": "EA ARMANI STRONGER WITH YOU ABSOLUTELY EDP 100 ML"},
+        {"kod": "M48", "isim": "EA ARMANI STRONGER WITH YOU EDT 100 ML"},
+        {"kod": "W102", "isim": "EA ARMANI IN LOVE WITH YOU 100 ML FEM"},
+        {"kod": "W103", "isim": "EA ARMANI BECAUSE IT'S YOU EDP 100 ML"},
+        {"kod": "W172", "isim": "ESSENTIAL PARFUMS BOIS IMPERIAL 100 ML UNISEX"},
+        {"kod": "W573", "isim": "ESSENTIAL PARFUMS BOIS IMPERIAL EXTRAIT 100 ML UNISEX"},
+        {"kod": "P198", "isim": "FREDERIC MALLE PORTRAIT OF A LADY EDP 100 ML"},
+        {"kod": "P200", "isim": "FREDERIC MALLE THE NIGHT EDP 100 ML"},
+        {"kod": "P199", "isim": "FREDERIC MALLE THE MOON EDP 100 ML"},
+        {"kod": "M111", "isim": "GA ARMANI AQUA DI GIO PROFONDO EDP 100 ML HOMME"},
+        {"kod": "M59", "isim": "GA ARMANI AQUA DI GIO EDT 100 ML HOMME"},
+        {"kod": "M55", "isim": "GA ARMANI AQUA DI GIO ABSOLU EDP 100 ML"},
+        {"kod": "M201", "isim": "GA ARMANI ACQUA DI GIO PROFUMO PARFUM EDT125 ML"},
+        {"kod": "M311", "isim": "GA ARMANI CODE NEW PARFUM 125 ML"},
+        {"kod": "M71", "isim": "GA ARMANI CODE PROFUMO PARFUM 110 ML MEN"},
+        {"kod": "M83", "isim": "GA ARMANI CODE EDT 125 ML HOMME"},
+        {"kod": "W220", "isim": "GA ARMANI CODE FEMME EDP 75 ML"},
+        {"kod": "W538", "isim": "GA GIOIA EDP 100 ML"},
+        {"kod": "W583", "isim": "GA MY WAY YLANG EDP 90 ML"},
+        {"kod": "W336", "isim": "GA ARMANI MY WAY PARFUM 90 ML"},
+        {"kod": "W284", "isim": "GA ARMANI MAY WAY NACRE EDP 90 ML"},
+        {"kod": "W520", "isim": "GA MY WAY NECTAR EDP 90 ML"},
+        {"kod": "W146", "isim": "GA ARMANI MY WAY EDP 90 ML FEMME"},
+        {"kod": "W216", "isim": "GA ARMANI MY WAY INTENSE EDP 90 ML FEMME"},
+        {"kod": "M366", "isim": "GA ARMANI PRIVE ROUGE MALACHITE EDP 100 ML"},
+        {"kod": "M363", "isim": "GA ARMANI PRIVE OUD ROYAL INTENSE EDP 100 ML"},
+        {"kod": "M325", "isim": "GA ARMANI PRIVE VERT MALACHITE EDP 100 ML"},
+        {"kod": "M357", "isim": "GA ARMANI PRIVE ROSE D'ARABIE (BLACK) EDP 100 ML"},
+        {"kod": "W109", "isim": "GA ARMANI SI POISONE INTENSE EDP 100 ML FEMME"},
+        {"kod": "W09", "isim": "GA ARMANI SI CLASIQUE EDP 100 ML"},
+        {"kod": "W10", "isim": "GA ARMANI SI POSIONE EDP 100 ML FEMME"},
+        {"kod": "W431", "isim": "GA ARMANI SI INTENSE REFILLABLE EDP 100 ML"},
+        {"kod": "P512", "isim": "GIARDINI DI TOSCANA CHRISTOS EDP 100 ML"},
+        {"kod": "P517", "isim": "GIARDINI DI TOSCANA ROSSO RUBINO EDP 100 ML"},
+        {"kod": "P513", "isim": "GIARDINI DI TOSCANA SHABBY CHIC EDP 100 ML"},
+        {"kod": "P535", "isim": "GIARDINI TOSCANA COLONIA NOBILE 100 ML"},
+        {"kod": "P536", "isim": "GIARDINI DI TOSCANA ROSSO RADICE EDP 100 ML"},
+        {"kod": "P531", "isim": "GIARDINI DI TOSCANA BLUE MARE EDP 100 ML"},
+        {"kod": "P518", "isim": "GIARDINI DI TOSCANA BIANCA LATTE EDP 100 ML"},
+        {"kod": "P514", "isim": "GIARDINI DI TOSCANA BIANCO ORO EDP 100 ML"},
+        {"kod": "P516", "isim": "GIARDINI DI TOSCANA BORABORA EDP 100 ML"},
+        {"kod": "P515", "isim": "GIARDINI DI TOSCANA CELESTE EDP 100 ML"},
+        {"kod": "M443", "isim": "GISADA AMBASSADOR HOME EDP 100 ML"},
+        {"kod": "W167", "isim": "GISADA AMBASSADOR FOR WOMEN EDP 100 ML"},
+        {"kod": "M374", "isim": "GISADA TITANIUM EDP 100 ML"},
+        {"kod": "M300", "isim": "GIVENCHY GENTLEMAN INTENSE EDT 100 ML"},
+        {"kod": "M471", "isim": "GIVENCHY GENTLEMAN SOCIETY EXTREME EDP 100 ML"},
+        {"kod": "M130", "isim": "GIVENCHY GENTLEMAN SOCIETY EDP 100 ML"},
+        {"kod": "M532", "isim": "GIVENCHY GENTLEMAN SOCIETY AMBREE EDP 100 ML"},
+        {"kod": "M292", "isim": "GIVENCHY GENTLEMAN RESERVE PRIVE EDP 100 ML"},
+        {"kod": "M290", "isim": "GIVENCHY GENTLEMAN BOISSE EDP 100 ML"},
+        {"kod": "M291", "isim": "GIVENCHY GENTLEMAN EDP 100 ML"},
+        {"kod": "W276", "isim": "GIVENCHY L'INDERDIT ROUGE ULTIME EDP 80 ML"},
+        {"kod": "W235", "isim": "GIVENCHY L'INDERDIT EDP 80 ML"},
+        {"kod": "W394", "isim": "GIVENCHY LINDERDIT ABSOLU EDP 80 ML"},
+        {"kod": "W30", "isim": "GIVENCY L'INTERDIT 80 ML"},
+        {"kod": "W147", "isim": "GIVENCY L'INTERDIT INTENSE EDP 80 ML"},
+        {"kod": "W522", "isim": "GIVENCHY LINDERDIT TUBERE USE NOIRE EDP 80 ML"},
+        {"kod": "W558", "isim": "GIVENCHY ANGE OU DEMIN LE SECRET EDP 100 ML"},
+        {"kod": "W342", "isim": "GIVENCHY IRRESISTEBLE EDP 80 ML"},
+        {"kod": "W191", "isim": "GIVENCHY IRRESISTIBLE ROSE VELVET EDP 80 ML"},
+        {"kod": "W559", "isim": "GIVENCHY ANGE OU DEMON EDP 100 ML"},
+        {"kod": "W581", "isim": "GUCCI FLORA EDP 75 ML"},
+        {"kod": "W268", "isim": "GUCCI BAMBOO EDP 75 ML"},
+        {"kod": "W226", "isim": "GUCCI BLOOM EDP 100 ML"},
+        {"kod": "M35", "isim": "GUCCI GUILTY ELIXIR DE PARFUM POUR HOMME 60 ML"},
+        {"kod": "W396", "isim": "GUCCI GUILTY ELIXIR DE PARFUM POUR FEMME 60 ML"},
+        {"kod": "M105", "isim": "GUCCI GUILTY POUR HOMME EDT 100 ML"},
+        {"kod": "W444", "isim": "GUCCI GUILTY FEMME EDP 75 ML"},
+        {"kod": "W516", "isim": "GUCCI FLORA GORGEOUS ORCHID EDP 100 ML"},
+        {"kod": "W333", "isim": "GUCCI FLORA GORGEOUS GARDENIA EDP 100 ML"},
+        {"kod": "W409", "isim": "GUCCI FLORA GARGEOUS MAGNOLIA EDP 100 ML"},
+        {"kod": "W576", "isim": "GUCCI FLORA GARGEOUS GARDENIA INTENSE EDP 100 ML"},
+        {"kod": "W349", "isim": "GUCCI FLORA GORGEOUS JASMINE EDP 100 ML"},
+        {"kod": "W91", "isim": "GUERLAIN MON EDP 100 ML FEM"},
+        {"kod": "W211", "isim": "GUERLAIN JASMINE GRANDIFLORUM EXTRAIT 50 ML"},
+        {"kod": "W305", "isim": "GUERLIAN ROSE CHERIE EDP 100 ML"},
+        {"kod": "W223", "isim": "GUERLIAN TABACCO HONEY EDP 100 ML"},
+        {"kod": "W203", "isim": "GUERLIAN CHERRY OUD EDP 100 ML"},
+        {"kod": "M49", "isim": "HB BOSS BOTTLED HOMME 100 ML"},
+        {"kod": "M425", "isim": "HB BOSS BOTTLED INTENSE 100 ML"},
+        {"kod": "M533", "isim": "HB BOSS BOTTLED TRIUMPH ELIXIR PARFUM INTENSE 100 ML"},
+        {"kod": "M310", "isim": "HB BOSS NIGHT HOMME EDT 100 ML"},
+        {"kod": "M589", "isim": "HB BOTTLED ELIXIR PARFUM INTENSE 100 ML"},
+        {"kod": "M375", "isim": "HB BOSS BOTTLED LIMITED EDITION EDP 100 ML"},
+        {"kod": "M423", "isim": "HB BOSS BOTTLED ELIXIR 100 ML"},
+        {"kod": "M54", "isim": "HB BOSS THE SCENT MAGNETIC HOME EDP 100 ML"},
+        {"kod": "M448", "isim": "HB THE SCENT ELIXIR PARFUM INTENSE FOR HER 100 ML"},
+        {"kod": "M165", "isim": "HB BOSS THE SCENT 100 ML HOMME"},
+        {"kod": "M280", "isim": "HB BOSS THE SCENT LE PARFUM 100 ML HOMME"},
+        {"kod": "W308", "isim": "HB BOSS SCENT FOR HER EDP 100 ML FEM"},
+        {"kod": "W285", "isim": "HB BOSS THE SCENT LE PARFUM WOMEN 100 ML"},
+        {"kod": "W53", "isim": "HB BOSS THE SCENT MAGNETIC WOMEN EDP 100 ML"},
+        {"kod": "W447", "isim": "HB THE SCENT ELIXIR PARFUM INTENSE FOR WOMEN 100 ML"},
+        {"kod": "W329", "isim": "JEROBOAM GOZO BY (RED) EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "W286", "isim": "JEROBOAM GOZO LAB EDITION EXTRAİT DE PARFUM 100 ML"},
+        {"kod": "W397", "isim": "HFC DEVIL'S INTRIGUE 75 ML"},
+        {"kod": "W501", "isim": "JC I WANT CHOO FOREVER EDP 100 ML"},
+        {"kod": "W502", "isim": "JC I WANT CHOO RED EDP 100 ML"},
+        {"kod": "W166", "isim": "JC I WANT CHOO LE PARFUM 100 ML"},
+        {"kod": "M63", "isim": "JPG LE MALE LOVER FOR MEN 125 ML"},
+        {"kod": "M542", "isim": "JPG PRIDE EDITION 100 ML EDT HOMME"},
+        {"kod": "M419", "isim": "JPG LE MALE LE PARFUM INTENSE EDP 125 ML"},
+        {"kod": "M508", "isim": "JPG LE BEAU LE PARFUM INTENSE EDP 75 ML"},
+        {"kod": "M68", "isim": "JPG LE BEAU EDT 125 ML"},
+        {"kod": "M321", "isim": "JPG LE MALE ELIXIR 125 ML"},
+        {"kod": "M530", "isim": "JPG LE MALE ESSENCE EDP 125 ML"},
+        {"kod": "M512", "isim": "JPG LE BEAU PARADISE GARDEN 125 ML"},
+        {"kod": "M390", "isim": "JPG FLEUR DU MALE EDT 125 ML"},
+        {"kod": "M131", "isim": "JPG LE MALE EDT 125 ML"},
+        {"kod": "M373", "isim": "JPG LE MALE LE ELIXIR ABSOLU INTENSE EDP 125 ML"},
+        {"kod": "M330", "isim": "JPG ULTRA MALE EDT 125 ML"},
+        {"kod": "W545", "isim": "JPG DIVINE LE PARFUM 100 ML"},
+        {"kod": "W495", "isim": "JPG LA BELLE LE PARFUM INTENSE EDP 100 ML"},
+        {"kod": "W391", "isim": "JPG CLASIQUE GOLD INTENSE 100 ML"},
+        {"kod": "W531", "isim": "JGP LE BELLA PARADISE GARDEN 100 ML"},
+        {"kod": "W439", "isim": "JPG DIVINE EDP 100 ML"},
+        {"kod": "W385", "isim": "JPG CLASIQ FEMME 100 ML"},
+        {"kod": "M248", "isim": "JPG SCANDAL POUR HOMME EDT 100 ML"},
+        {"kod": "M553", "isim": "JPG SCANDAL LE PARFUM INTENSE POUR HOMME EDP 100 ML"},
+        {"kod": "M171", "isim": "JPG SCANDAL ABSOLU FOR MEN PARFUM 100 ML"},
+        {"kod": "W24", "isim": "JPG SCANDAL BY NIGHT WOMEN EDP 80 ML"},
+        {"kod": "W19", "isim": "JPG SCANDAL WOMEN EDP 100 ML (CYLINDER)"},
+        {"kod": "W351", "isim": "JPG CANDAL GAULTIER EDP (SQUARE)"},
+        {"kod": "W500", "isim": "JPG ABSOLU FEM EDP 100 ML"},
+        {"kod": "W378", "isim": "JPG SO SCANDAL EDP 80 ML"},
+        {"kod": "W469", "isim": "JPG SCANDAL GOLD (CYLINDER) 100 ML"},
+        {"kod": "M214", "isim": "JPG PERFUME 2 EDP 100 ML"},
+        {"kod": "W110", "isim": "KAJAL WARDE EDP 100 ML"},
+        {"kod": "W124", "isim": "KAJAL BY MASA EDP 100 ML"},
+        {"kod": "W181", "isim": "KAJAL BY JIHAN EDP 100 ML"},
+        {"kod": "W271", "isim": "KAJAL BY JOORIE EDP 100 ML"},
+        {"kod": "W178", "isim": "KAJAL LAMAR EDP 100 ML"},
+        {"kod": "W400", "isim": "KAJAL EDP 100 ML"},
+        {"kod": "W494", "isim": "KAJAL ALMAZ EDP 100 ML"},
+        {"kod": "P542", "isim": "KAYALI VANILLA CANDY ROCK SUGAR 42 EDP 100 ML"},
+        {"kod": "P227", "isim": "KAYALI INVITE ONLY AMBER 23 EDP 100 ML"},
+        {"kod": "P529", "isim": "KAYALI VANILLA 28 EDP 100 ML"},
+        {"kod": "P527", "isim": "KAYALI YUM PISTACHIO GELATO 33 EDP 100 ML"},
+        {"kod": "P526", "isim": "KAYALI EDEN JUICY PLE 01 EDP 100 ML"},
+        {"kod": "P528", "isim": "KAYALI LOVEFEST BURNING CHERRY 48 EDP 100 ML"},
+        {"kod": "P540", "isim": "KAYALI YUM BOUJEE MARSHMALLOW INTENSE 81 EDP 100 ML"},
+        {"kod": "P217", "isim": "LANCOME ABSOLUE ROSE ON THE MOON EDP 100 ML FEMME"},
+        {"kod": "P218", "isim": "LANCOME ABSOLUE 1001 ROSES EDP 100 ML FEMME"},
+        {"kod": "P219", "isim": "LANCOME ABSOLUE LE PARFUM EDP 100 ML FEMME"},
+        {"kod": "P215", "isim": "LANCOME ABSOLUE I FLAMED A ROSE EDP 100 ML UNISEX"},
+        {"kod": "P216", "isim": "LANCOME ABSOLUE ROSE OR DIE EDP 100 ML FEMME"},
+        {"kod": "W34", "isim": "LANCOME IDOLE LE PARFUM 75 ML"},
+        {"kod": "W187", "isim": "LANCOME IDOLE INTENSE 75 ML"},
+        {"kod": "W177", "isim": "LANCOME LA VIE EST BELLA IRIS ABSOLU L'EAU DE PARFUM"},
+        {"kod": "W162", "isim": "LANCOME LAVI ESTE BELLA INTENSEMENT 75 ML"},
+        {"kod": "W192", "isim": "LANCOME LAVIE EST BELLE L'ELIXIR L'EAU DE PARFUM 100 ML"},
+        {"kod": "W05", "isim": "LANCOME LAVIE ESTE BELLA EDP 75 ML"},
+        {"kod": "W322", "isim": "LANCOME LA VIE EST BELLE OUI L'EAUDE PARFUM 100 ML"},
+        {"kod": "W31", "isim": "LANCOME TREZOR LA NUIT FEM L'EAU DE PARUM 75 ML"},
+        {"kod": "W200", "isim": "LANCOME TREZOR FEM L'EAU DE PARFUM 100 ML"},
+        {"kod": "W38", "isim": "LANCOME POEM FEMME EDP 100 ML"},
+        {"kod": "W493", "isim": "LANCOME HYPNOSE EDP 100 ML"},
+        {"kod": "W505", "isim": "LATTAFA KHAMRAH EDP 100 ML"},
+        {"kod": "M560", "isim": "LATTAFA KHAMRAH QAHWA EDP 100 ML UNISEX"},
+        {"kod": "W234", "isim": "LATTAFA YARA EDP FOR WOMEN 100 ML"},
+        {"kod": "M518", "isim": "LACOSTE L12 BLANC EDT 100 ML"},
+        {"kod": "W87", "isim": "LACOSTE POUR FEMME EDP 90 ML"},
+        {"kod": "M497", "isim": "LACOSTE ESSENTIAL EDT 125 ML"},
+        {"kod": "M249", "isim": "LOUIS VUITTON IMAGINATION EDP 100 ML"},
+        {"kod": "M158", "isim": "LOUIS VUITTON OMBRE NOMADE EDP 100 ML UNISEX"},
+        {"kod": "W98", "isim": "LOUIS VUITTON ATTRAPE-REVES EDP 100 ML"},
+        {"kod": "M557", "isim": "LOUIS VUITTON CACTUS GARDEN EDP 100 ML UNISEX"},
+        {"kod": "M222", "isim": "LOUIS VUITTION L'IMMENSITE EDP 100 ML"},
+        {"kod": "M567", "isim": "LOUIS VUITTON LES SABLES ROSES EDP 100 ML UNISEX"},
+        {"kod": "M251", "isim": "LOUIS VUITTON DANS LA PEAU EDP 100 ML"},
+        {"kod": "W100", "isim": "MATIERE PREMIERE VANILLA POWDER EDP 100 ML UNISEX"},
+        {"kod": "M164", "isim": "MATIERE PREMIERE ENCENS SAUVE EDP 100 ML UNISEX"},
+        {"kod": "W104", "isim": "MATIERE PREMIERE FALCON LEATHER EDP 100 ML UNISEX"},
+        {"kod": "W504", "isim": "M M REPLICA JAZZ CLUB EDT 100 ML"},
+        {"kod": "W503", "isim": "M M REPLICA BY THE FIREPLACE EDT 100 ML"},
+        {"kod": "M404", "isim": "MICHAEL KORS POUR HOMME EDP 100 ML"},
+        {"kod": "W393", "isim": "MICHAEL KORS POUR FEMME EDP 100 ML"},
+        {"kod": "P197", "isim": "MAISON CRIVELLI OUD MARACULA EXTRAIT DE PARFUM 70 ML"},
+        {"kod": "P195", "isim": "MAISON CRIVELLI TUBEREUSE ASTRALE EXTRAIT DE PARFUM 50 ML"},
+        {"kod": "P196", "isim": "MAISON CRIVELLI OUD STALLION EXTRAIT DE PARFUM 50 ML"},
+        {"kod": "P192", "isim": "MAISON CRIVELLI HIBISCUS MABAJAD EXTRAIT DE PARFUM 50 ML"},
+        {"kod": "P191", "isim": "MAISON CRIVELLI PATCHOULI MAGNETIC EXTRAIT DE PARFUM 50 ML"},
+        {"kod": "P487", "isim": "MF KURKDJIAN 724 EDP 70 ML"},
+        {"kod": "P521", "isim": "MF KURKDJIAN AMYRIS FEMME 70 ML"},
+        {"kod": "P347", "isim": "MF KURKDJIAN ABSOLUE POUR LE SOIR EDP 70 ML"},
+        {"kod": "P194", "isim": "MF KURKDJIAN AQUA MEDIA COLOGNE FORTE EDP 70 ML"},
+        {"kod": "P189", "isim": "MF KURKDJIAN EAU DE PARFUM 70 ML"},
+        {"kod": "P188", "isim": "MF KURKDJIAN EXTRAIT DE PARFUM 70 ML"},
+        {"kod": "P496", "isim": "MF KURKDJIAN GENTLE FLUIDITY EDP 70 ML"},
+        {"kod": "P190", "isim": "MF KURKDJIAN OUD SATIN MOOD EDP 70 ML"},
+        {"kod": "P380", "isim": "MAISION FRANCIS KURKDJIAN AQUA VITAE FORTE EDP 70 ML"},
+        {"kod": "P225", "isim": "MAISION FRANCIS KURKDJIAN KURKY EDP 70 ML UNISEX"},
+        {"kod": "P499", "isim": "MF KURKDJIAN FEMININ PLURIEL EDP 70 ML"},
+        {"kod": "P533", "isim": "MF KURKDJIAN REFLETS D'AMBERE EDP 70 ML"},
+        {"kod": "P486", "isim": "MF KURKDJIAN GRAND SOIR EDP 70 ML"},
+        {"kod": "P495", "isim": "MF KURKDJIAN A LA ROSE EDP 70 ML"},
+        {"kod": "M525", "isim": "MANCERA AOUD LEMON MINT EDP 120 ML"},
+        {"kod": "M407", "isim": "MANCERA INSTANT CRUSH EDP 120 ML"},
+        {"kod": "M515", "isim": "MANCERA TONCA COLA EDP 120 ML"},
+        {"kod": "M426", "isim": "MANCERA CEDRAT BOISE EDP 120 ML"},
+        {"kod": "W255", "isim": "MANCERA RED TABACCO EDP 120 ML"},
+        {"kod": "W377", "isim": "MANCERA ROSES VANILLE EDP 120 ML"},
+        {"kod": "W429", "isim": "MANCERA WILD PYTON EDP 120 ML"},
+        {"kod": "M434", "isim": "MARC ANTOINE BARBOROIS ENCELADE EDP 100 ML"},
+        {"kod": "M331", "isim": "MARC ANTOINE BARBOROIS GANYMEDE EXTRAIT 100 ML"},
+        {"kod": "M513", "isim": "MARC ANTOINE BARROIS TILIA 100 ML"},
+        {"kod": "M319", "isim": "MARC ANTOINE BARBOROIS GANYMEDE EDP 100 ML"},
+        {"kod": "M275", "isim": "MARC ANTOINE B683 EXSTRAIT DE PARFUM 100 ML"},
+        {"kod": "W151", "isim": "MARC JACOBS DECADENCE EDP 100 ML"},
+        {"kod": "W364", "isim": "MEMO MARFA EDP 100 ML"},
+        {"kod": "W65", "isim": "MEMO MARFA OUD EDP 100 ML"},
+        {"kod": "W422", "isim": "MEMO AFRICAN LEATHER EDP 100 ML"},
+        {"kod": "W499", "isim": "MOLECULE 02 ESCENTRIC EDP 100 ML"},
+        {"kod": "P374", "isim": "MONTALE INTENSE CAFE EDP 100 ML"},
+        {"kod": "P373", "isim": "MONTALE INTENSE CHERRY EDP 100 ML"},
+        {"kod": "P379", "isim": "MONTALE PURE GOLD EDP 100 ML"},
+        {"kod": "P372", "isim": "MONTALE ROSES MUSK EDP 100 ML"},
+        {"kod": "P439", "isim": "MONTALE ROSES MUSK INTENSE WOMEN EDP 100 ML"},
+        {"kod": "P464", "isim": "MONTALE SENSUAL INSTINCT EDP 100 ML"},
+        {"kod": "P387", "isim": "MONTALE STARRY NIGHT UNISEX EDP 100 ML"},
+        {"kod": "P416", "isim": "MONTALE VANILLE CAKE EDP 100 ML"},
+        {"kod": "P424", "isim": "MONTALE VANILLE EXTACY EDP 100 ML"},
+        {"kod": "P375", "isim": "MONTALE WHITE MUSK EDP 100 ML"},
+        {"kod": "P434", "isim": "MONTALE ARABIANS EDP 100 ML"},
+        {"kod": "P412", "isim": "MONTALE ARABIANS TONKA EDP 100 ML"},
+        {"kod": "P472", "isim": "MONTALE BLACK MUSCK EDP 100 ML"},
+        {"kod": "P435", "isim": "MONTALE BLACK OUD EDP 100 ML"},
+        {"kod": "P442", "isim": "MONTALE CANDY ROSE EDP 100 ML"},
+        {"kod": "P470", "isim": "MONTALE CRISTAL FLOWERS EDP 100 ML"},
+        {"kod": "P418", "isim": "MONTALE INTENSE PEPPER EDP 100 ML"},
+        {"kod": "P414", "isim": "MONTALE INTENSE TIERE EDP 100 ML"},
+        {"kod": "P419", "isim": "MONTALE MANGA MANGO EDP 100 ML"},
+        {"kod": "P420", "isim": "MONTALE MUKHALLAT EDP 100 ML"},
+        {"kod": "P438", "isim": "MONTALE PINK EXSTASY EDP 100 ML"},
+        {"kod": "P421", "isim": "MONTALE PRETY FRUTY EDP 100 ML"},
+        {"kod": "P448", "isim": "MONTALE RED OUD EDP 100 ML"},
+        {"kod": "P436", "isim": "MONTALE RISTRETTO INTENSE CAFE EDP 100 ML"},
+        {"kod": "P455", "isim": "MONTALE ROSES ELIXIR EDP 100 ML"},
+        {"kod": "P484", "isim": "MONTALE AMBER SPICES EDP 100 ML"},
+        {"kod": "P413", "isim": "MONTALE SOLEIL DE CRI EDP 100 ML"},
+        {"kod": "P440", "isim": "MONTALE VANILYA ABSOLU EDP 100 ML"},
+        {"kod": "P523", "isim": "MONTALE INFINITY EDP 100 ML"},
+        {"kod": "P500", "isim": "MONTALE OUD TABACCO EDP 100 ML"},
+        {"kod": "P501", "isim": "MONTALE WOOD SPICES EDP 100 ML"},
+        {"kod": "P530", "isim": "MONTALE JASMIN FULL EDP 100 ML"},
+        {"kod": "P193", "isim": "MONTALE FANTASTIC OUD EDP 100 ML"},
+        {"kod": "P391", "isim": "MONTALE DARK PURPLE EDP 100 ML"},
+        {"kod": "P330", "isim": "MONTALA ARABIANS MUSK EDP 100 ML"},
+        {"kod": "P468", "isim": "MONTALE AOUD FOREST EDP 100 ML"},
+        {"kod": "P437", "isim": "MONTALE AOUD JASMINE EDP 100 ML"},
+        {"kod": "P425", "isim": "MONTALE AOUD NIGHT EDP 100 ML"},
+        {"kod": "P393", "isim": "MONTALE LUCKY CANDY EDP 100 ML"},
+        {"kod": "P381", "isim": "MONTALE INTENSE BLACK OUD EXTARIT DE PARFUM 100 ML"},
+        {"kod": "P444", "isim": "MONTALE CHOCOLATE GREEDY EDP 100 ML"},
+        {"kod": "P588", "isim": "MONTALE MUSK TO MUSK EDP 100 ML"},
+        {"kod": "W372", "isim": "MONT BLANC SIGNATURE EDP 90 ML"},
+        {"kod": "M476", "isim": "MORPH PURE SOUL EDP 100 ML"},
+        {"kod": "M475", "isim": "MORPH TONKA TONIC EDP 100 ML"},
+        {"kod": "M245", "isim": "MORPH ZETA EDP 100 ML"},
+        {"kod": "M252", "isim": "MORPH DISUMANE PARFUM 100 ML"},
+        {"kod": "W281", "isim": "MORH VOR EDP 100 ML"},
+        {"kod": "M370", "isim": "MORPH OUD MAFIA EDP 100 ML"},
+        {"kod": "W474", "isim": "MORPH INDOMABLE EDP 100 ML"},
+        {"kod": "M244", "isim": "MORPH NO:8 EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "W21", "isim": "MOSCHINO TOY 2 BUBBLE GUM EDP 100 ML"},
+        {"kod": "W94", "isim": "MOSCHINO TOY 2 WHITE EDP 100 ML"},
+        {"kod": "M183", "isim": "MOSCHINO TOY BLACK 100 ML EDP"},
+        {"kod": "W442", "isim": "NARCISO RODRIGUEZ FOR HER FOREVER EDP 100 ML"},
+        {"kod": "W11", "isim": "NARCISO RODRIGUEZ PINK FOR HER EDP 100 ML"},
+        {"kod": "W37", "isim": "NARCISO RODRIGUEZ FOR HER PURE MUSC EDP 100 ML"},
+        {"kod": "W33", "isim": "NARCISO RODRIGUEZ EDT 100 ML FEMME"},
+        {"kod": "W353", "isim": "NARCISO RODRIGUEZ FOR HER FLEUR MUSC EDP 100 ML"},
+        {"kod": "W144", "isim": "NARCISO RODRIQUEZ AMBREE EDP 90 ML"},
+        {"kod": "W318", "isim": "NARCISO RODRIGUEZ EAU NEROLI AMBREE EDT 90ML"},
+        {"kod": "W256", "isim": "NARCISO RODRIGUEZ CRISTAL EDP 90 ML"},
+        {"kod": "W81", "isim": "NARCISO RODRIGUEZ ROUGE EDP 90 ML FEMME"},
+        {"kod": "W96", "isim": "NARCISO RODRIGUEZ ROSE EPICEE FOR WOMEN EDP 100 ML"},
+        {"kod": "W564", "isim": "NARCISO RODRIGUEZ RADIANT MAGNOLIA EDP INTENSE 100 ML"},
+        {"kod": "W405", "isim": "NARCISO RODRIGUEZ BLACK EDT 90 ML"},
+        {"kod": "W41", "isim": "NARCISO RODRIGUEZ POUDREE EDP 90 ML"},
+        {"kod": "W437", "isim": "NARCISO RODRIGUEZ ALL OF ME EDP 90 ML"},
+        {"kod": "M316", "isim": "NARCISO RODRIGUEZ FOR HER LIMITED EDITION EDT 100 ML"},
+        {"kod": "M491", "isim": "NARCOTIQUE FLEUR EX NIHILO EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "M315", "isim": "NARCOTIQUE FLEUR EDP 100 ML"},
+        {"kod": "M186", "isim": "NASOMATTO BLACK AFGANO EDP 30 ML"},
+        {"kod": "P524", "isim": "NISHANE SULTAN VETIVER EDP 100 ML"},
+        {"kod": "P509", "isim": "NISHANE ANI EXDRAIT PARFUM 100 ML"},
+        {"kod": "P508", "isim": "NISHANE HUNDRED SILENT WAYS EXDRAIT PARFUM 100 ML"},
+        {"kod": "P510", "isim": "NISHANE KARAGOZ EXDRAIT PARFUM 100 ML"},
+        {"kod": "P511", "isim": "NISHANE WULONG CHA EXDRAIT PARFUM 100 ML"},
+        {"kod": "P522", "isim": "NISHANE NEFS EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "M521", "isim": "PHILIPP PLEIN THE $KULL GOLD EDP 100 ML"},
+        {"kod": "M509", "isim": "PHILIPP PLEIN THE SKULL EDP 100 ML"},
+        {"kod": "W511", "isim": "PHILIPP PLEIN FATALE GOLD EDP 90 ML"},
+        {"kod": "M341", "isim": "ORTO PARISI MEGAMARE PARFUM 50 ML"},
+        {"kod": "M269", "isim": "PANTHEON ROMA ANNONE EXTRAIT DE PARFUM 100 ML UNISEX"},
+        {"kod": "W328", "isim": "PARFUMS DE MARLY DELINA EDP 75 ML"},
+        {"kod": "W566", "isim": "PM DELİNA EXCLUSIF PARFUM 75 ML"},
+        {"kod": "M489", "isim": "PARFUMS DE MARLY ALTHAIR EDP 125 ML"},
+        {"kod": "M343", "isim": "PARFUMS DE MARLY GODOLPHIN EDP 125 ML"},
+        {"kod": "M488", "isim": "PARFUMS DE MARLY HALTANE EDP 125 ML"},
+        {"kod": "M267", "isim": "PARFUMS DE MARLEY PEGASUS EDP 125 ML"},
+        {"kod": "M550", "isim": "PARFUMS DE MARLY PERCIVAL ROYAL ESSENCE EDP 125 ML"},
+        {"kod": "M174", "isim": "PARFUMS DE MARLY PEGASUS EXCLUSIF PARFUM 125 ML"},
+        {"kod": "M490", "isim": "PARFUMS DE MARLY LAYTON EDP 125 ML"},
+        {"kod": "W401", "isim": "PR FAME PARFUM EDP 100 ML"},
+        {"kod": "W452", "isim": "PR FAME BLOOMING PINK EDP 80 ML"},
+        {"kod": "W312", "isim": "PR FAME RECHARGEABLE REFILLABLE EDP 80 ML"},
+        {"kod": "W519", "isim": "PR FAME INTENSE EDP 80 ML"},
+        {"kod": "M486", "isim": "PR INVICTUS PARFUM 100 ML"},
+        {"kod": "M217", "isim": "PR INVICTUS VICTORY EDP EXTREME 100 ML HOMME"},
+        {"kod": "M361", "isim": "PR INVICTUS PLATINIUM EDP 100 ML"},
+        {"kod": "M02", "isim": "PR INVICTUS CLASSIC HOMME EDT 100 ML"},
+        {"kod": "M23", "isim": "PR INVICTUS LEGEND EDP 100 ML HOMME"},
+        {"kod": "W440", "isim": "PR OLYMPEA FLORA 80 ML"},
+        {"kod": "W215", "isim": "PR OLYMPEA BLOSSOM EDP 80 ML"},
+        {"kod": "W127", "isim": "PR OLYMPEA INTENSE EDP 80 ML FEM"},
+        {"kod": "W535", "isim": "PR OLYMPEA PARFUM 80 ML"},
+        {"kod": "W27", "isim": "PR OLYMPEA FEM EDP 80 ML"},
+        {"kod": "W125", "isim": "PR OLYMPEA LEGEND EDP 80 ML"},
+        {"kod": "W69", "isim": "PR LADY MILLION EMPIRE EDP 80 ML"},
+        {"kod": "W265", "isim": "PR LADY MILLION FABULOUS EDP 80 ML"},
+        {"kod": "W156", "isim": "PR LADY MILLION GOLD FOR HER EDP 90 ML"},
+        {"kod": "W355", "isim": "PR LADY MILLION ROYAL EDP 80 ML"},
+        {"kod": "W14", "isim": "PR LADY MILLION EDP 80 ML"},
+        {"kod": "M544", "isim": "PR ONE MILLION GOLD EDP INTENSE 100 ML"},
+        {"kod": "M01", "isim": "PR ONE MILLION HOMME EDT 100 ML"},
+        {"kod": "M118", "isim": "PR ONE MILLION PRIVE EDP 100 ML HOMME"},
+        {"kod": "M381", "isim": "PR ONE MILLION ROYAL PARFUM 100 ML"},
+        {"kod": "M468", "isim": "PR ONE MILLION GOLDEN OUD 100 ML"},
+        {"kod": "M264", "isim": "PR ONE MILLION ELIXIR PARFUM 100 ML HOMME"},
+        {"kod": "M116", "isim": "PR ONE MILLION LUCKY EDT 100 ML HOMME"},
+        {"kod": "M120", "isim": "PR ONE MILLION PARFUM HOMME NEW 100 ML"},
+        {"kod": "M230", "isim": "PR PHANTOM EDT 100 ML"},
+        {"kod": "M517", "isim": "PR PHANTOM INTENSE EDP 100 ML"},
+        {"kod": "M306", "isim": "PR PHANTOM PARFUM 100 ML (BLACK)"},
+        {"kod": "M115", "isim": "PR PHANTOM LEGION 100 ML"},
+        {"kod": "M523", "isim": "PR XS BLACK HOMME EDT 100 ML"},
+        {"kod": "M524", "isim": "PR XS WHITE HOMME EDT 100 ML"},
+        {"kod": "M113", "isim": "PR PURE XS MAN EDT 100 ML"},
+        {"kod": "W240", "isim": "PR PURE XS FOR WOMEN EDP 80 ML"},
+        {"kod": "M323", "isim": "PRADA LUNA ROSSA CARBON EDT 100 ML"},
+        {"kod": "M202", "isim": "PRADA LUNA ROSSA OCEAN LE PARFUM 100 ML"},
+        {"kod": "M412", "isim": "PRADA LUNA ROSSA EDT 100 ML"},
+        {"kod": "M433", "isim": "PRADA LUNA ROSSA OCEAN EDP 100 ML"},
+        {"kod": "M413", "isim": "PRADA LUNA ROSSA SPORT EDT 100 ML"},
+        {"kod": "M324", "isim": "PRADA BLACK EDP 100 ML"},
+        {"kod": "W339", "isim": "PRADA PARADOX VIRTUAL FLOWER EDP 80 ML"},
+        {"kod": "W334", "isim": "PRADA PARADOXE EDP 90 ML"},
+        {"kod": "W320", "isim": "PRADA PARADOX INTENSE EDP 90 ML"},
+        {"kod": "W304", "isim": "PRADA CANDY EDP 80 ML"},
+        {"kod": "W188", "isim": "ROBERTO CAVALLI FLORENCE EDP 75 ML"},
+        {"kod": "M514", "isim": "SALVATORE FERRAGAMO FERRAGAMO MEN EDT 100 ML"},
+        {"kod": "P452", "isim": "SOSPIRO ERBA LEATHER EDP 100 ML (SQUARE)"},
+        {"kod": "P367", "isim": "SOSPIRO ACCENTO EDP 100 ML (CYLINDER)"},
+        {"kod": "P454", "isim": "SOSPIRO ERBA PURA MAGICA EDP 100 ML (SQUARE)"},
+        {"kod": "P358", "isim": "SOSPIRO ERBA PURA EDP 100 ML (CYLINDER)"},
+        {"kod": "P365", "isim": "SOSPIRO OPERA EDP 100 ML (CYLINDER)"},
+        {"kod": "P368", "isim": "SOSPIRO ERBA GOLD EDP 100 ML (CYLINDER)"},
+        {"kod": "P364", "isim": "SOSPIRO ERBA PURE EDP 100 ML (SQUARE)"},
+        {"kod": "P450", "isim": "SOSPIRO OPERA GRANDE EDP 100 ML SQUARE)"},
+        {"kod": "P451", "isim": "SOSPIRO VIBRATO EDP 100 ML (SQUARE)"},
+        {"kod": "W478", "isim": "T TERENZI TUTTLE EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "W168", "isim": "T TERENZI VELORUM ASSOLUTO EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "W479", "isim": "T TERENZI TYL ASSOLUTO EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "W36", "isim": "T TERENZI COMET HALLEY EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "M498", "isim": "T TERENZI GUMIN EDP 100 ML"},
+        {"kod": "W477", "isim": "T TERENZI ANDROMEDA EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "M238", "isim": "T TERENZI KIRKE EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "M546", "isim": "T TERENZI DELOX EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "W119", "isim": "TT WIRTANEN COMETE EXTRAIT DE PARFUM 100 ML"},
+        {"kod": "M459", "isim": "HERMES ROSE IKEBANA EDT 100 ML"},
+        {"kod": "M93", "isim": "TERRE DE HERMES INTENSE VETIVER 100 ML FEM"},
+        {"kod": "M44", "isim": "TERRE DE HERMES CLASSIC HOME EDT 100 ML"},
+        {"kod": "M387", "isim": "HERMES AMBRE NARGUILE 100 ML"},
+        {"kod": "W487", "isim": "HERMES EAU DES MERVEILLES EDT 100 ML FEM"},
+        {"kod": "W84", "isim": "HERMES BARENIA EDP 100 ML"},
+        {"kod": "W253", "isim": "HERMES TWILLY D'HERMES 85 ML EDP"},
+        {"kod": "M435", "isim": "TF GREY VETIVER EDP 100 ML"},
+        {"kod": "M506", "isim": "TF ORCHID SOLEIL EDP 100 ML"},
+        {"kod": "M122", "isim": "TF BLACK ORCHID GOLD PARFUM 100 ML HOMME"},
+        {"kod": "M199", "isim": "TF VELVET ORCHID EDP 100 ML"},
+        {"kod": "M15", "isim": "TF FORD BLACK ORCHID EDP 100 ML"},
+        {"kod": "M298", "isim": "TF NOIR EXTREME PARFUM 100 ML"},
+        {"kod": "M17", "isim": "TF NOIR EXTREME EDP 100 ML"},
+        {"kod": "M61", "isim": "TF NOIR EDP 100 ML HOMME"},
+        {"kod": "W432", "isim": "TF CAFE ROSE FEM EDP 100 ML"},
+        {"kod": "M22", "isim": "TF OMBRE LEATHER EAU DE PARFUM 100 ML"},
+        {"kod": "W416", "isim": "TF FORD JASMIN ROUGE EDP 100 ML"},
+        {"kod": "W80", "isim": "TF ROSE EXPOSED EDP 100 ML"},
+        {"kod": "W132", "isim": "TF CHERRY SMOKE EDP 100 ML"},
+        {"kod": "W134", "isim": "TF ELECTRIC CHERY EDP 100 ML"},
+        {"kod": "W415", "isim": "TF FORD SANTAL BLUSH EDP 100 ML"},
+        {"kod": "W141", "isim": "TF BITTER PEACH EDP 100 ML"},
+        {"kod": "M194", "isim": "TF LAVENDER EXTREME EDP 100 ML HOMME"},
+        {"kod": "M536", "isim": "TF NOIR DE NOIR EDP 100 ML"},
+        {"kod": "M537", "isim": "TF MANDARINO DI AMALFI EDP 100 ML"},
+        {"kod": "M150", "isim": "TF FUCKING FABULOUS EDP 100 ML"},
+        {"kod": "M73", "isim": "TF OUD WOOD EDP 100 ML HOMME"},
+        {"kod": "M129", "isim": "TF OUD WOOD INTENSE EDP 100 ML"},
+        {"kod": "M155", "isim": "TF ROSE PRIC EDP 100 ML"},
+        {"kod": "M273", "isim": "TF SOLEIL BLANC EDP 100 ML"},
+        {"kod": "M198", "isim": "TF SOLEIL BRULLENT EDP 100 ML"},
+        {"kod": "M449", "isim": "TF VANILLIA SEX EDP 100 ML"},
+        {"kod": "M16", "isim": "TF TABACCO VANILLE EDP 100 ML"},
+        {"kod": "M74", "isim": "TF TUSCAN LEATHER EDP 100 ML"},
+        {"kod": "M227", "isim": "TF TUSCAN LEATHER INTENSE EDP 100 ML"},
+        {"kod": "M152", "isim": "TF NEROLI PORTOFINO EDP 100 ML"},
+        {"kod": "M159", "isim": "TF VANILLA FATALE EDP 100 ML"},
+        {"kod": "M75", "isim": "TF LOST CHERRY EDP 100 ML"},
+        {"kod": "W18", "isim": "TM MUGLER ALIEN EDP 90 ML"},
+        {"kod": "W428", "isim": "TM ANGEL NOVA EDP 50 ML"},
+        {"kod": "W384", "isim": "TM MUGLER ANGEL STAR REFILLABLE EDP 100 ML"},
+        {"kod": "W383", "isim": "TM MUGLER ANGEL ELIXIR EDP 90 ML"},
+        {"kod": "M338", "isim": "V&R SPICEBOMB EXTREME EDT 90 ML"},
+        {"kod": "M337", "isim": "V&R SPICEBOMB EDT 90 ML"},
+        {"kod": "M182", "isim": "V&R SPICEBOMB NIGHT VISION EDP 100 ML"},
+        {"kod": "M197", "isim": "V&R SPICEBOMB DARK LEATHER EDP 100 ML"},
+        {"kod": "M193", "isim": "V&R SPICEBOMB INFRARED EDT 100 ML"},
+        {"kod": "W107", "isim": "V&R BONBON PARFUM EDP 90 ML"},
+        {"kod": "W388", "isim": "V&R FLOWERBOMB FOR WOMEN EDP 100 ML"},
+        {"kod": "M95", "isim": "VALENTINO UOMO BORN IN ROMA INTENSE EDP 100 ML"},
+        {"kod": "W450", "isim": "VALENTINO DONNA BORN IN ROMA INTENSE 100 ML"},
+        {"kod": "W362", "isim": "VALENTINO DONNA EDP 100 ML"},
+        {"kod": "M376", "isim": "VALENTINO UOMO EDT 100 ML"},
+        {"kod": "W51", "isim": "VERSACE NOIR CRYSTAL FEM EDT 90 ML"},
+        {"kod": "W50", "isim": "VERSACE BRIGHT CRYSTAL FEM EDT 90 ML"},
+        {"kod": "W484", "isim": "VERSACE BRIGHT CRYSTAL PARFUM FEM 90 ML"},
+        {"kod": "M379", "isim": "VERSACE DYLAN BLUE POUR HOMME 100 ML"},
+        {"kod": "W121", "isim": "VERSACE EROS EAU DE PARFUM 100 ML FEMME"},
+        {"kod": "M406", "isim": "VERSACE EROS PARFUM 100 ML"},
+        {"kod": "M534", "isim": "VERSACE EROS ENERGY EDP 100 ML"},
+        {"kod": "M565", "isim": "VERSACE EROS NAJIM PARFUM HOMME 100 ML"},
+        {"kod": "M190", "isim": "VERSACE EROS FLAME EDP 100 ML"},
+        {"kod": "M76", "isim": "VERSACE EROS EDT 100 ML"},
+        {"kod": "M153", "isim": "VERSACE EROS EDP 100 ML HOMME"},
+        {"kod": "W380", "isim": "VERSACE DYLAN BLUE POUR FEMME EDP 100 ML"},
+        {"kod": "W180", "isim": "VICTORIA'S SECRET ANGEL EDP 100 ML"},
+        {"kod": "W28", "isim": "VICTORIA'S SECRET BOMBSHELL 100 ML"},
+        {"kod": "N022", "isim": "XERJOFF ERBA TROPICA EDP 100 ML (LUX)"},
+        {"kod": "P497", "isim": "XERJOFF V PURPLE ACCENTO 100 ML UNISEX PARFUM"},
+        {"kod": "N023", "isim": "XERJOFF ACCENTO OVERDOSE EDP 100 ML (NUX)"},
+        {"kod": "N001", "isim": "XERJOFF OPERA SQUARE EDP 100 ML (LUX)"},
+        {"kod": "N002", "isim": "XERJOFF ERBA GOLD SQOARE EDP 100 ML (LUX)"},
+        {"kod": "N003", "isim": "XERJOFF ERBA PURA SQUARE EDP 100 ML (LUX)"},
+        {"kod": "N004", "isim": "XERJOFF ACCENTO SQUARE EDP 100 ML (LUX)"},
+        {"kod": "N005", "isim": "XERJOFF NAXOS SQUARE EDP 100 ML (LUX)"},
+        {"kod": "N006", "isim": "XERJOFF WARDASINA EDP SQUARE 100 ML (LUX)"},
+        {"kod": "N007", "isim": "XERJOFF MUSE EDP 100 ML (LUX)"},
+        {"kod": "N008", "isim": "XERJOFF LAYLATI EDP 100 ML (LUX)"},
+        {"kod": "N009", "isim": "XERJOFF MORETHAN WORDS SQUARE EDP 100 ML (LUX)"},
+        {"kod": "N010", "isim": "XERJOFF ALEXSANDRIA II SQUARE EDP 100 ML (LUX)"},
+        {"kod": "N011", "isim": "XERJOF RENAISANCE EDP SQUARE 100 ML (LUX)"},
+        {"kod": "N012", "isim": "XERJOFF IOMMI MONKEY SPECIAL EDP 100 ML (SQUARE)"},
+        {"kod": "N013", "isim": "XERJOFF TORINO 21 EDP 100 ML (LUX)"},
+        {"kod": "N014", "isim": "XERJOFF 1861 DECAS EDP 100 ML (LUX)"},
+        {"kod": "N015", "isim": "XERJOFF 40 KNOTS EDP 100 ML (LUX)"},
+        {"kod": "N016", "isim": "XERJOFF GROOVE XCAPE EDP 100 ML (LUX)"},
+        {"kod": "N020", "isim": "XERJOFF OUD STARS LUXOR EDP 100 ML (LUX)"},
+        {"kod": "N021", "isim": "XERJOFF ALEXANDRIA III BY KOSTAS EDP 100 ML (LUX)"},
+        {"kod": "P359", "isim": "XERJOFF ERBURE EDP 100 ML TASLAMA"},
+        {"kod": "P403", "isim": "XERJOFF LAYLATI EDP 100 ML"},
+        {"kod": "P466", "isim": "XERJOFF KASTAS EDP 100 ML"},
+        {"kod": "P360", "isim": "XERJOFF ACCENTO EDP 100 ML (SQUARE)"},
+        {"kod": "P361", "isim": "XERJOFF ERBA GOLD EDP 100 ML (SQUARE)"},
+        {"kod": "P362", "isim": "XERJOFF OPERA 100 ML EDP PARFUM (SQUARE)"},
+        {"kod": "P377", "isim": "XERJOFF AMABILE EDP 100 ML (SQUARE)"},
+        {"kod": "P383", "isim": "XERJOFF 40 KNOTS EDP 100 ML"},
+        {"kod": "P390", "isim": "XERJOFF GOLDEN DALLAH EDP 100 ML"},
+        {"kod": "P378", "isim": "XERJOFF WARDASINA EDP 100 ML (SQUARE)"},
+        {"kod": "P385", "isim": "XERJOFF MORETHAN WORDS EDP 100 ML"},
+        {"kod": "P386", "isim": "XERJOFF ALEXSANDRIA 2 EDP 100 ML (SQUARE)"},
+        {"kod": "P389", "isim": "XERJOFF CRUZ DEL SUR II EDP 100 ML"},
+        {"kod": "P399", "isim": "XEROFF 1861 NAXOS 100 ML EDP"},
+        {"kod": "P465", "isim": "XERJOFF OUD STARS LUXOR EDP 100 ML"},
+        {"kod": "X06", "isim": "XERJOFF LA CAPITALE EDP 50 ML (LUX) UNISEX"},
+        {"kod": "X07", "isim": "XERJOFF TORINO 22 EDP 50 ML (LUX) UNISEX"},
+        {"kod": "X08", "isim": "XERJOFF STARLIGHT EDP 50 ML (LUX UNISEX"},
+        {"kod": "X09", "isim": "XERJOFF TORINO 23 EDP 50 ML (LUX) UNISEX"},
+        {"kod": "X01", "isim": "XERJOFF LOUIS XV DE VENOGE EDP 50 ML (LUX) UNISEX"},
+        {"kod": "X02", "isim": "XERJOFF TORINO 24 EDP EDP 50 ML (LUX) UNISEX"},
+        {"kod": "X03", "isim": "XERJOFF ELLE ANNIVERSARY EDP 50 ML (LUX) FOR WOMAN"},
+        {"kod": "X04", "isim": "XERJOFF HOMME ANNIVERSARY EDP 50 ML (LUX) UNISEX"},
+        {"kod": "X05", "isim": "XERJOFF TONY IOMMI DEIFIED EDP 50 ML (LUX) UNISEX"},
+        {"kod": "M209", "isim": "YSL LA NUIT DE L'HOMME EDT 100 ML"},
+        {"kod": "M208", "isim": "YSL L'HOMME EDT 100 ML"},
+        {"kod": "W261", "isim": "YSL LIBRE FLOWER FLAMES EDP 90 ML"},
+        {"kod": "W279", "isim": "YSL LIBRE LE PARFUM 100 ML FEM"},
+        {"kod": "W56", "isim": "YSL LIBRE L'EAU NUE EDP 90 ML"},
+        {"kod": "W57", "isim": "YSL LIBRE EDP 90 ML FEM"},
+        {"kod": "W117", "isim": "YSL LIBRE INTENSE EDP 90 ML FEM"},
+        {"kod": "W213", "isim": "YSL LIBRE LEOPAR EDP 90 ML"},
+        {"kod": "W411", "isim": "YSL LIBRE ABSOLU PLATINE EDP 90 ML"},
+        {"kod": "W307", "isim": "YSL MANIFESTO EDP 90 ML"},
+        {"kod": "M287", "isim": "YSL Y EDT 100 ML HOMME"},
+        {"kod": "M224", "isim": "YSL Y EDP 100 ML"},
+        {"kod": "M288", "isim": "YSL Y LE PARFUM HOMME 100 ML"},
+        {"kod": "W236", "isim": "YSL SUPREME BOUQUET EDP 75 ML"},
+        {"kod": "W254", "isim": "YSL BLACK OPIUM GLITTER EDP 100 ML"},
+        {"kod": "W26", "isim": "YSL BLACK OPIUM FEM EDP 90 ML"},
+        {"kod": "W578", "isim": "YSL BLACK OPIUM OVER RED EDP 100 ML"},
+        {"kod": "M386", "isim": "YSL MYSELF EDP PARFUM 100 ML"},
+        {"kod": "M189", "isim": "YSL MYSELF LE PARFUM 100 ML"},
+        {"kod": "W272", "isim": "YSL MON PARIS EDP 90 ML"},
+        {"kod": "W528", "isim": "YSL TUXEDO LE VESTIAIRE DES PARFUMS EDP 125 ML"},
+        {"kod": "W529", "isim": "YSL CABAN POIVRE ROSE TONKA EDP 125 ML"},
+        {"kod": "W527", "isim": "YSL BABYCAT LE VESTIAIRE EDP 125 ML"},
+        {"kod": "W585", "isim": "ZADİG&VOLTAIRE THIS IS HER EDP 100 ML"},
+        {"kod": "M596", "isim": "ZADIG&VOLTAIRE THIS IS HIM EDT 100 ML"},
+        {"kod": "W470", "isim": "ZARKOPERFUME PINK MOLECULE EDP 100 ML"}
+    ];
+
+    let cart = {};
+    const grid = document.getElementById('productGrid');
+    const cartBar = document.getElementById('cart-bar');
+    const cartSummary = document.getElementById('cart-summary');
+
+    // Ürünleri Listele
+    function listele(data) {
+        grid.innerHTML = '';
+        data.forEach(p => {
+            grid.innerHTML += `
+                <div class="card">
+                    <img src="https://via.placeholder.com/200x200?text=${p.kod}" loading="lazy" onerror="this.src='https://via.placeholder.com/200?text=Resim+Yok'">
+                    <div class="kod">${p.kod}</div>
+                    <div class="isim">${p.isim}</div>
+                    <div class="controls">
+                        <input type="number" value="1" min="1" class="qty-input" id="qty-${p.kod}">
+                        <button class="add-btn" onclick="sepeteEkle('${p.kod}')">EKLE</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    // Arama
+    function aramaYap() {
+        const val = document.getElementById('searchInput').value.toLowerCase();
+        const filtered = parfumler.filter(p => p.kod.toLowerCase().includes(val) || p.isim.toLowerCase().includes(val));
+        listele(filtered);
+    }
+
+    // Sepet
+    function sepeteEkle(kod) {
+        const qty = parseInt(document.getElementById(`qty-${kod}`).value);
+        cart[kod] = (cart[kod] || 0) + qty;
+        
+        const count = Object.keys(cart).length;
+        cartBar.style.display = 'block';
+        cartSummary.innerText = `${count} Farklı Ürün Seçildi`;
+    }
+
+    function kopyala() {
+        let text = "";
+        for (let kod in cart) {
+            text += `${kod}-${cart[kod]}\n`;
+        }
+        navigator.clipboard.writeText(text).then(() => {
+            alert("Sipariş Kopyalandı:\n\n" + text);
+        });
+    }
+
+    // Başlat
+    listele(parfumler);
+</script>
+
+</body>
+</html>
